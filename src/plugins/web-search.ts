@@ -10,7 +10,7 @@ import { searchAll } from "./search-backends";
 
 export const webSearchPlugin: ToolPlugin = {
   name: "web-search",
-  description: "在多个搜索引擎（Bing、360）上融合搜索关键词，返回若干条网页结果（标题、链接、摘要，并标注来源后端）。需要查最新信息或资料时使用。",
+  description: "在多个搜索引擎（Bing、360）上融合搜索关键词，返回若干条网页结果（标题、链接、摘要，并标注来源后端）。用精简关键词检索，不要重复提交意思相同的查询。",
   parameters: {
     type: "object",
     properties: {

@@ -16,7 +16,7 @@ function stripAnsi(text: string): string {
 
 export const bashPlugin: ToolPlugin = {
   name: "execute_bash",
-  description: "在当前机器上执行一条 shell 命令，返回标准输出和标准错误。",
+  description: "在当前机器上执行一条 shell 命令，返回标准输出和标准错误。不要用它做网页搜索、抓取或解析网页；联网请使用 web-search / web-fetch。",
   parameters: {
     type: "object",
     properties: {

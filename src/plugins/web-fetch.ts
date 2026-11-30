@@ -31,7 +31,7 @@ function stripPage(html: string): string {
 
 export const webFetchPlugin: ToolPlugin = {
   name: "web-fetch",
-  description: "抓取指定网页 URL 的正文内容，返回纯文本。搜索到具体链接后，用它读取页面详情。",
+  description: "抓取指定网页 URL 的正文内容，返回纯文本。只读取最相关的 1–2 个页面，不要批量抓取多个链接。",
   parameters: {
     type: "object",
     properties: {
