@@ -9,33 +9,66 @@ import { Agent } from "./agents";
 import type { LoopEvent } from "./agent-loop";
 import { loadEnvFile } from "./env";
 
-const BANNER = [
+// ---------- 配色 ----------
+const RESET = "\x1b[0m";
+const BOLD = "\x1b[1m";
+const DIM = "\x1b[90m";
+const CYAN = "\x1b[36m";
+const GREEN = "\x1b[32m";
+const BLUE = "\x1b[34m";
+const YELLOW = "\x1b[33m";
+const RED = "\x1b[31m";
+const MAGENTA = "\x1b[35m";
+
+const color = (text: string, code: string): string => `${code}${text}${RESET}`;
+
+// ---------- 横幅 ----------
+const BANNER_ART = [
   "DDDD  SSSS  H   H",
   "D  D  S     H   H",
   "D  D  SSS   HHHHH",
   "D  D     S  H   H",
   "DDDD  SSSS  H   H",
-  "",
-  "agent-harness",
-  "/help 帮助 · Esc 取消 · Ctrl+C 取消",
-].join("\n");
+];
 
-const GREEN = "\x1b[32m";
-const RESET = "\x1b[0m";
+const GREETINGS = [
+  "今天也祝你一路绿灯 ✦",
+  "有问题尽管问，我先帮你查一查 ✦",
+  "工具已就位，随时可以开工 ✦",
+];
+
+/** 不同工具配一个小标记，方便在轨迹里一眼认出 */
+const TOOL_MARK: Record<string, { mark: string; color: string }> = {
+  "web-search": { mark: "◇", color: CYAN },
+  "web-fetch": { mark: "◈", color: BLUE },
+  execute_bash: { mark: "▸", color: YELLOW },
+};
+const DEFAULT_MARK = { mark: "●", color: GREEN };
 
 function renderEvent(event: LoopEvent): void {
   if (event.type === "tool") {
+    const meta = TOOL_MARK[event.name] ?? DEFAULT_MARK;
     const args = JSON.stringify(event.args);
-    console.log(`  ${GREEN}●${RESET} ${event.name} ${args} - ${event.elapsedMs} ms`);
+    const step = color(`#${event.step}`, DIM);
+    const name = color(event.name, BOLD + GREEN);
+    const mark = color(meta.mark, meta.color);
+    const elapsed = color(`${event.elapsedMs} ms`, YELLOW);
+    console.log(`  ${mark} ${step} ${name}  ${color(args, DIM)}  ${elapsed}`);
   } else if (event.type === "final") {
-    console.log(`\n${event.content}\n`);
+    console.log(`\n  ${color("──────────────────────────────", DIM)}`);
+    console.log(event.content);
+    console.log();
   }
   // model 事件是内部推理过程，不在交互界面单独打印
 }
 
 function helpText(tools: { name: string; description: string }[]): string {
-  const lines = ["可用工具：", ...tools.map((t) => `  · ${t.name} — ${t.description}`)];
-  lines.push("", "命令：/help 查看帮助 · /exit 退出");
+  const lines = [color("  可用工具", BOLD + CYAN)];
+  for (const t of tools) {
+    const meta = TOOL_MARK[t.name] ?? DEFAULT_MARK;
+    lines.push(`    ${color(meta.mark, meta.color)} ${color(t.name, BOLD)}  ${t.description}`);
+  }
+  lines.push("", `  ${color("命令：/help 查看帮助 · /exit 退出", DIM)}`);
   return lines.join("\n");
 }
 
@@ -45,14 +78,27 @@ function modelLabel(): string {
   return process.env.LLM_MODEL ?? process.env.DEEPSEEK_MODEL ?? "stub";
 }
 
+function printPrompt(): void {
+  process.stdout.write(color("❯ ", CYAN + " " + BOLD));
+}
+
 async function main(): Promise<void> {
   const agent = new Agent({ onEvent: renderEvent });
-  const statusLine = `${modelLabel()} · 就绪 · 待处理`;
+  const toolCount = agent.registry.toolDefinitions().length;
+  const model = modelLabel();
+  const greeting = GREETINGS[Math.floor(Date.now() % GREETINGS.length)];
 
-  console.log(BANNER);
+  // 横幅
+  for (const line of BANNER_ART) {
+    console.log("  " + color(line, BOLD + CYAN));
+  }
+  console.log(`  ${color("✦", MAGENTA)} ${color("agent-harness", BOLD)} ${color("· 联网搜索小助手", DIM)}`);
+  console.log(`  ${color(`已装载 ${toolCount} 个工具 · 模型 ${model}`, DIM)}`);
+  console.log(`  ${color(greeting, DIM)}`);
+  console.log();
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  console.log("> ");
+  printPrompt();
 
   const handle = async (raw: string): Promise<void> => {
     const prompt = raw.trim();
@@ -63,24 +109,23 @@ async function main(): Promise<void> {
     }
     if (prompt === "/help") {
       console.log(helpText(agent.registry.toolDefinitions()));
-      console.log("> ");
+      printPrompt();
       return;
     }
     if (!prompt) {
-      console.log("> ");
+      printPrompt();
       return;
     }
 
     try {
       const session = await agent.run(prompt);
       const file = session.dump(".dsh/sessions");
-      console.log("本轮完成");
-      console.log(statusLine);
-      console.log(`> ${file}`);
+      console.log(`  ${color("✓", GREEN)} ${color("本轮完成", BOLD)} · ${color(model, DIM)}`);
+      console.log(`  ${color("会话已保存", DIM)} ${color(file, DIM)}`);
     } catch (err) {
-      console.error(`[运行出错] ${err instanceof Error ? err.message : String(err)}`);
+      console.error(`  ${color("✕", RED)} ${err instanceof Error ? err.message : String(err)}`);
     }
-    console.log("> ");
+    printPrompt();
   };
 
   // 串行排队处理输入行；关闭时等当前这轮跑完再退出，避免管道/EOF 抢先结束
@@ -91,7 +136,7 @@ async function main(): Promise<void> {
 
   rl.on("close", () => {
     chain.finally(() => {
-      console.log("\n再见。");
+      console.log(`\n  ${color("再见，下次见 ✦", DIM)}`);
       process.exit(0);
     });
   });
