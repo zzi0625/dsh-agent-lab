@@ -19,17 +19,26 @@ const BLUE = "\x1b[34m";
 const YELLOW = "\x1b[33m";
 const RED = "\x1b[31m";
 const MAGENTA = "\x1b[35m";
+const PINK = "\x1b[38;5;217m";
+const WHITE = "\x1b[97m";
 
 const color = (text: string, code: string): string => `${code}${text}${RESET}`;
 
-// ---------- 横幅 ----------
-const BANNER_ART = [
-  "DDDD  SSSS  H   H",
-  "D  D  S     H   H",
-  "D  D  SSS   HHHHH",
-  "D  D     S  H   H",
-  "DDDD  SSSS  H   H",
+// ---------- 小章鱼形象 ----------
+const OCTOPUS_ART = [
+  "   ▄▄▄▄▄▄▄▄▄",
+  "  ███████████",
+  "  █ ●     ● █",
+  "  █    ◡    █",
+  "  ███████████",
+  "   ▀▀ ▀▀ ▀▀",
 ];
+
+/** 章鱼身体粉色，眼睛和嘴巴用白色突出 */
+function octopusLine(line: string): string {
+  const colored = line.replace(/●|◡/g, (m) => `${WHITE}${BOLD}${m}${RESET}${PINK}`);
+  return PINK + colored + RESET;
+}
 
 const GREETINGS = [
   "今天也祝你一路绿灯 ✦",
@@ -79,7 +88,7 @@ function modelLabel(): string {
 }
 
 function printPrompt(): void {
-  process.stdout.write(color("❯ ", CYAN + " " + BOLD));
+  process.stdout.write(`🐙 ${color("❯ ", CYAN + BOLD)}`);
 }
 
 async function main(): Promise<void> {
@@ -88,13 +97,18 @@ async function main(): Promise<void> {
   const model = modelLabel();
   const greeting = GREETINGS[Math.floor(Date.now() % GREETINGS.length)];
 
-  // 横幅
-  for (const line of BANNER_ART) {
-    console.log("  " + color(line, BOLD + CYAN));
-  }
-  console.log(`  ${color("✦", MAGENTA)} ${color("agent-harness", BOLD)} ${color("· 联网搜索小助手", DIM)}`);
-  console.log(`  ${color(`已装载 ${toolCount} 个工具 · 模型 ${model}`, DIM)}`);
-  console.log(`  ${color(greeting, DIM)}`);
+  // 横幅：左侧小章鱼，右侧信息
+  const headerLines = [
+    color("✦ ", MAGENTA) + color("agent-harness", BOLD) + color(" · 联网搜索小助手", DIM),
+    color(`已装载 ${toolCount} 个工具 · 模型 ${model}`, DIM),
+    color(greeting, DIM),
+  ];
+  const artWidth = 16;
+  OCTOPUS_ART.forEach((line, i) => {
+    const art = octopusLine(line.padEnd(artWidth));
+    const text = headerLines[i] ?? "";
+    console.log(`  ${art}  ${text}`);
+  });
   console.log();
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -136,7 +150,7 @@ async function main(): Promise<void> {
 
   rl.on("close", () => {
     chain.finally(() => {
-      console.log(`\n  ${color("再见，下次见 ✦", DIM)}`);
+      console.log(`\n  🐙 ${color("再见，下次见 ✦", DIM)}`);
       process.exit(0);
     });
   });
