@@ -70,14 +70,14 @@ npm run demo "你的问题"
 默认不设密钥时走离线 Stub 模型，也能跑通闭环。接入真实模型由模型自己决定何时搜索。配置写在项目根目录 `.env`（已被 `.gitignore` 排除，不提交 GitHub）：
 
 ```bash
-# 协议二选一：anthropic（/v1/messages，原生 tool_use）或 openai（/chat/completions）
-LLM_PROTOCOL=anthropic
+# 协议二选一：openai（/chat/completions，解析原生 tool_calls）或 anthropic（/v1/messages，原生 tool_use）
+LLM_PROTOCOL=openai
 LLM_API_KEY=sk-xxxxxxxx
-LLM_BASE_URL=http://中转站地址/v1
-LLM_MODEL=glm-5.3-flash
+LLM_BASE_URL=https://api.deepseek.com/v1
+LLM_MODEL=deepseek-chat
 ```
 
-当前接入的是课程提供的 New API 中转，走 Anthropic Messages 协议，模型 `glm-5.3-flash`。切换其他兼容中转或模型，只改这四行环境变量，不动代码。
+当前接入 DeepSeek 官方直连，走 OpenAI 兼容协议，模型 `deepseek-chat`。切换其他兼容中转或模型，只改这四行环境变量，不动代码。
 
 密钥只通过环境变量注入，**不写进代码、不提交 GitHub**。
 
@@ -118,7 +118,7 @@ export const builtinPreset: ToolPlugin[] = [bashPlugin, webSearchPlugin, webFetc
 
 搜索后端抽象为统一的 `SearchBackend` 接口（`name` + `search(query, count)`），当前实现两个后端：Bing 中文搜索页、360 搜索。`searchAll()` 并发调用全部后端，单个后端超时、被反爬或解析为空时自动跳过；结果按链接归一化（去掉 `m.` 移动版前缀、结尾斜杠）去重，再按后端轮询穿插合并，保证前几条结果同时来自不同来源。新增搜索引擎只需实现接口并追加到 `searchBackends` 数组。
 
-### 4.4 与上游 dsh core 的对应关系
+### 4.5 与上游 dsh core 的对应关系
 
 | 上游 core 概念 | 本项目对应实现 |
 |---|---|
@@ -150,7 +150,7 @@ export const builtinPreset: ToolPlugin[] = [bashPlugin, webSearchPlugin, webFetc
 
 ## 七、已知限制
 
-- 搜索后端为 Bing 中文页解析，结果质量受搜索引擎影响；未接付费搜索 API。
+- 搜索后端为 Bing、360 网页解析，结果质量受搜索引擎页面结构影响；未接付费搜索 API。
 - 离线 Stub 模型只按脚本调用一次搜索，不会真正阅读结果；真实总结需在 `.env` 配置真实模型。
-- 中转下发的模型以接口 `/v1/models` 实际返回为准；OpenAI 兼容端点对部分上游模型的工具调用翻译不完整，本项目默认走 Anthropic Messages 端点获取原生 tool_use。
+- 模型以实际可用渠道为准；若某中转的 OpenAI 兼容端点工具调用翻译不完整，可把 `LLM_PROTOCOL` 改为 `anthropic` 走 Messages 端点解析原生 tool_use。
 - web-fetch 只返回纯文本正文，不解析图片、表格等结构化内容。
