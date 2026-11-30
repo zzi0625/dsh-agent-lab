@@ -7,7 +7,7 @@
 
 | 作业要求 | 本项目实现 |
 |---|---|
-| 构建 websearch tool（可用 DeepSeek API，或免费 DuckDuckGo / Tavily 等第三方搜索） | `src/plugins/web-search.ts`，免费后端为 Bing 中文搜索页，无需搜索 API 密钥；另附 `web-fetch` 抓取页面正文 |
+| 构建 websearch tool（可用 DeepSeek API，或免费第三方搜索） | `src/plugins/web-search.ts` + `src/plugins/search-backends.ts`：Bing 中文搜索页、360 搜索双后端融合，并发检索、链接归一化去重、轮询穿插合并，单后端失败自动跳过；另附 `web-fetch` 抓取页面正文 |
 | 理解 dsh 源码中 preset 插件管理原理，落实到自己项目 | `src/plugins/preset.ts` + `registry.ts`：插件按接口自包含编写，preset 清单整体装载，注册表统一查名分发 |
 | 构建 TUI，成功实现一个启动 websearch 工具的回复 | `src/tui.ts` 命令行交互界面；`src/demo.ts` 非交互演示入口 |
 
@@ -29,7 +29,8 @@ dsh-agent-lab/
 │       ├── registry.ts     # 注册表：装载、查名、分发执行
 │       ├── preset.ts       # 内置 preset：默认工具清单 + 注册表工厂
 │       ├── bash.ts         # execute_bash 插件
-│       ├── web-search.ts    # web-search 插件（Bing 搜索解析）
+│       ├── search-backends.ts # 多搜索后端：Bing / 360 抽象、并发融合与去重
+│       ├── web-search.ts    # web-search 插件（调用融合后端）
 │       └── web-fetch.ts     # web-fetch 插件（页面正文抓取）
 ├── logs/                   # 每次会话落盘的 JSON
 ├── package.json
@@ -112,6 +113,10 @@ export const builtinPreset: ToolPlugin[] = [bashPlugin, webSearchPlugin, webFetc
 ```
 
 `createDefaultRegistry()` 一次性把整组插件注册好。**以后新增工具的流程**：写一个新插件文件 → 加进 `builtinPreset` 数组，注册表、循环、TUI 都不用动。
+
+### 4.4 多搜索后端融合（`search-backends.ts`）
+
+搜索后端抽象为统一的 `SearchBackend` 接口（`name` + `search(query, count)`），当前实现两个后端：Bing 中文搜索页、360 搜索。`searchAll()` 并发调用全部后端，单个后端超时、被反爬或解析为空时自动跳过；结果按链接归一化（去掉 `m.` 移动版前缀、结尾斜杠）去重，再按后端轮询穿插合并，保证前几条结果同时来自不同来源。新增搜索引擎只需实现接口并追加到 `searchBackends` 数组。
 
 ### 4.4 与上游 dsh core 的对应关系
 
